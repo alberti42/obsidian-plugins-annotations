@@ -226,6 +226,11 @@ export class PluginsAnnotationsSettingTab extends PluginSettingTab {
                         control: { type: 'toggle', key: 'delete_placeholder_string_on_insertion' },
                     },
                     {
+                        name: 'Show annotations in the plugin browser',
+                        desc: 'If this option is enabled, the page of an installed plugin in the community plugin browser shows its annotation below the description, where it can be edited too.',
+                        control: { type: 'toggle', key: 'show_annotation_in_plugin_browser' },
+                    },
+                    {
                         name: 'Show GitHub links',
                         desc: "If this option is enabled, a clickable icon linking to the plugin's GitHub page will be displayed in the Community plugin pane.",
                         control: { type: 'toggle', key: 'show_github_icons' },
@@ -239,11 +244,6 @@ export class PluginsAnnotationsSettingTab extends PluginSettingTab {
                         name: 'Include annotations in the settings search',
                         desc: 'If this option is enabled, the Search settings box at the top of the settings window also finds plugins whose annotation matches the search words.',
                         control: { type: 'toggle', key: 'search_annotations_in_settings' },
-                    },
-                    {
-                        name: 'Show annotations in the plugin browser',
-                        desc: 'If this option is enabled, the page of an installed plugin in the community plugin browser shows its annotation below the description, where it can be edited too.',
-                        control: { type: 'toggle', key: 'show_annotation_in_plugin_browser' },
                     },
                 ],
             },
