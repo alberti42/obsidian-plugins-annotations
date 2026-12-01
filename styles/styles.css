@@ -77,6 +77,19 @@
 	pointer-events: none;
 }
 
+.plugin-comment.plugin-comment-settings-page {
+	margin-top: 0;
+	margin-bottom: var(--size-4-6);
+	padding: 0 var(--size-4-4);
+}
+
+/* Settings page whose plugin removed the padding and draws its own layout */
+.plugin-comment.plugin-comment-settings-page.mod-unpadded-page {
+	flex-shrink: 0;
+	margin-bottom: 0;
+	padding: var(--size-4-12) calc(max(var(--size-4-8), var(--setting-group-center-offset, 0px)) + var(--size-4-4)) var(--size-4-6);
+}
+
 .plugin-comment.plugin-comment-browser {
 	margin-top: var(--size-4-2);
 	margin-bottom: var(--size-4-2);

@@ -65,6 +65,8 @@ export default class PluginsAnnotations extends Plugin {
 	private pluginBrowserObservers = new Set<MutationObserver>();
 	// Owns what MarkdownRenderer registers for each annotation rendered on a card.
 	private browserCardComponents = new Map<HTMLElement, Component>();
+	// Keeps the annotation at the top of the settings page of the plugin shown in Settings.
+	private settingsPageObserver: MutationObserver | null = null;
 
     private listGitHubIcons:HTMLDivElement[] = [];
 
@@ -152,6 +154,9 @@ export default class PluginsAnnotations extends Plugin {
         // Show the annotations in the page of a plugin in the community plugin browser.
         this.hookOnPluginBrowser();
 
+        // Show the annotation at the top of the settings page of each community plugin.
+        this.hookOnPluginSettingsPages();
+
         // Install listener to theme changes
         if(this.communityPluginTab && this.communityPluginTab.containerEl) this.listenForThemeChange(this.communityPluginTab.containerEl);
 
@@ -183,7 +188,8 @@ export default class PluginsAnnotations extends Plugin {
                     search_annotations:DEFAULT_SETTINGS.search_annotations,
                     search_annotations_in_settings:DEFAULT_SETTINGS.search_annotations_in_settings,
                     show_annotation_in_plugin_browser:DEFAULT_SETTINGS.show_annotation_in_plugin_browser,
-                    show_annotation_for_uninstalled_plugins:DEFAULT_SETTINGS.show_annotation_for_uninstalled_plugins
+                    show_annotation_for_uninstalled_plugins:DEFAULT_SETTINGS.show_annotation_for_uninstalled_plugins,
+                    show_annotation_in_plugin_settings:DEFAULT_SETTINGS.show_annotation_in_plugin_settings
                 };
                 return settings;
             } else if (isPluginsAnnotationsSettings_1_5_0(data)) {
@@ -736,6 +742,63 @@ export default class PluginsAnnotations extends Plugin {
 		const itemName = (item as { name?: unknown }).name;
 		const pluginName = manifest ? manifest.name : (typeof itemName === 'string' ? itemName : pluginId);
 		new AnnotationControl(this, container, pluginId, pluginName);
+	}
+
+	// Obsidian opens every settings tab with `app.setting.openTab(tab)`, which appends the tab's
+	// `containerEl` and renders it. For a community plugin, `tab.id` is the plugin id.
+	// `containerEl` is the element that scrolls, so the annotation goes inside it, as its first
+	// child. Plugins empty `containerEl` when they redraw their settings, so a MutationObserver
+	// puts the annotation back whenever it is no longer the first child.
+	hookOnPluginSettingsPages() {
+		// eslint-disable-next-line @typescript-eslint/no-this-alias -- captures the plugin instance so the patched function below (which has its own `this`) can still reach it
+		const self = this;
+
+		const removeMonkeyPatchForOpenTab = around(this.app.setting, {
+			openTab: (next: (tab: SettingTab) => void) => {
+				return function (this: unknown, tab: SettingTab): void {
+					self.stopWatchingSettingsPage();
+					next.call(this, tab);
+					try {
+						self.watchSettingsPage(tab);
+					} catch (error) {
+						console.error('[Plugins Annotations] Failed to add the annotation to the plugin settings:', error);
+					}
+				};
+			}
+		});
+		this.register(removeMonkeyPatchForOpenTab);
+		this.register(() => this.stopWatchingSettingsPage());
+	}
+
+	private watchSettingsPage(tab: SettingTab) {
+		if (!this.settings.show_annotation_in_plugin_settings) return;
+		const manifest = this.app.plugins.manifests[tab.id];
+		if (!manifest || !(this.app.setting.pluginTabs as unknown[]).includes(tab)) return;
+
+		const containerEl = tab.containerEl;
+		const placeAnnotation = () => {
+			const first = containerEl.firstElementChild;
+			if (first && first.hasClass('plugin-comment-settings-page')) return;
+			containerEl.querySelectorAll(':scope > .plugin-comment-settings-page').forEach((el) => el.remove());
+			const container = createDiv({ cls: 'plugin-comment plugin-comment-settings-page' });
+			// Some plugins (e.g. Callout Manager) remove the padding of the settings page and draw
+			// their own layout. The annotation then needs the padding of a standard settings page.
+			if (parseFloat(getComputedStyle(containerEl).paddingTop) === 0) {
+				container.addClass('mod-unpadded-page');
+			}
+			containerEl.prepend(container);
+			new AnnotationControl(this, container, manifest.id, manifest.name);
+		};
+
+		placeAnnotation();
+		this.settingsPageObserver = new MutationObserver(placeAnnotation);
+		this.settingsPageObserver.observe(containerEl, { childList: true });
+	}
+
+	private stopWatchingSettingsPage() {
+		this.settingsPageObserver?.disconnect();
+		this.settingsPageObserver = null;
+		activeDocument.querySelectorAll('.plugin-comment-settings-page').forEach((el) => el.remove());
 	}
 
     hookOnInstallAndUninstallPlugins() {

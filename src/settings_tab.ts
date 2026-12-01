@@ -236,6 +236,11 @@ export class PluginsAnnotationsSettingTab extends PluginSettingTab {
                         control: { type: 'toggle', key: 'show_annotation_for_uninstalled_plugins' },
                     },
                     {
+                        name: 'Show annotations in the plugin settings',
+                        desc: 'If this option is enabled, the settings page of each community plugin shows its annotation at the top, where it can be edited too.',
+                        control: { type: 'toggle', key: 'show_annotation_in_plugin_settings' },
+                    },
+                    {
                         name: 'Show GitHub links',
                         desc: "If this option is enabled, a clickable icon linking to the plugin's GitHub page will be displayed in the Community plugin pane.",
                         control: { type: 'toggle', key: 'show_github_icons' },
