@@ -31,6 +31,7 @@ export interface PluginsAnnotationsSettings {
     show_github_icons: boolean;
     search_annotations: boolean;
     search_annotations_in_settings: boolean;
+    show_annotation_in_plugin_browser: boolean;
     compatibility: "1.7.0";
     backups: PluginBackup[];
 }

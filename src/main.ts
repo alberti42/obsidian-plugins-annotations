@@ -2,6 +2,7 @@
 
 import {
     Plugin,
+    Modal,
     Setting,
     SettingTab,
     Platform,
@@ -28,6 +29,9 @@ import { AnnotationControl } from 'annotation_control';
 
 import { svg_github_dark, svg_github_light } from "graphics";
     
+// The parts of Obsidian's community plugin browser (a private `Modal` subclass) used here.
+type PluginBrowser = Modal & { detailsEl?: HTMLElement, selectedItemId?: string | null };
+
 export default class PluginsAnnotations extends Plugin {
     settings: PluginsAnnotationsSettings = structuredClone(DEFAULT_SETTINGS);
     pluginNameToIdMap: Record<string,string> = {};
@@ -49,6 +53,7 @@ export default class PluginsAnnotations extends Plugin {
     waitForSaveToComplete: () => Promise<void>;
 
 	private communityPluginSettingTabPatched = false;
+	private pluginBrowserPatched = false;
 
     private listGitHubIcons:HTMLDivElement[] = [];
 
@@ -133,6 +138,9 @@ export default class PluginsAnnotations extends Plugin {
         // Monkey-patch functions to detect when community plugins are installed and uninstalled.
         this.hookOnInstallAndUninstallPlugins();
 
+        // Show the annotations in the page of a plugin in the community plugin browser.
+        this.hookOnPluginBrowser();
+
         // Install listener to theme changes
         if(this.communityPluginTab && this.communityPluginTab.containerEl) this.listenForThemeChange(this.communityPluginTab.containerEl);
 
@@ -162,7 +170,8 @@ export default class PluginsAnnotations extends Plugin {
                     "compatibility":"1.7.0",
                     show_github_icons:DEFAULT_SETTINGS.show_github_icons,
                     search_annotations:DEFAULT_SETTINGS.search_annotations,
-                    search_annotations_in_settings:DEFAULT_SETTINGS.search_annotations_in_settings
+                    search_annotations_in_settings:DEFAULT_SETTINGS.search_annotations_in_settings,
+                    show_annotation_in_plugin_browser:DEFAULT_SETTINGS.show_annotation_in_plugin_browser
                 };
                 return settings;
             } else if (isPluginsAnnotationsSettings_1_5_0(data)) {
@@ -547,6 +556,83 @@ export default class PluginsAnnotations extends Plugin {
 		const text = annotation.desc.toLowerCase();
 		return words.every((word) => text.includes(word));
     }
+
+	// The community plugin browser (Settings -> Community plugins -> Browse) is a subclass of
+	// Obsidian's `Modal` with no public constructor. Wrap `Modal.prototype.open` to catch the
+	// first time it opens, then wrap `showItem(item)`, which renders the page of one plugin.
+	hookOnPluginBrowser() {
+		// eslint-disable-next-line @typescript-eslint/no-this-alias -- captures the plugin instance so the patched functions below (which have their own `this`) can still reach it
+		const self = this;
+
+		const removeMonkeyPatchForModal = around(Modal.prototype, {
+			open: (next: Modal['open']) => {
+				return function (this: Modal): void {
+					next.call(this);
+					self.patchPluginBrowser(this);
+				};
+			}
+		});
+		this.register(removeMonkeyPatchForModal);
+	}
+
+	private patchPluginBrowser(modal: Modal) {
+		if (this.pluginBrowserPatched) return;
+
+		// The theme browser has the same class; only the plugin browser offers sort by "update".
+		const browser = modal as Modal & { showItem?: unknown, sortOrderOptions?: unknown };
+		if (!modal.modalEl.hasClass('mod-community-modal')
+			|| typeof browser.showItem !== 'function'
+			|| !Array.isArray(browser.sortOrderOptions)
+			|| !browser.sortOrderOptions.includes('update')) {
+			return;
+		}
+
+		// eslint-disable-next-line @typescript-eslint/no-this-alias -- captures the plugin instance so the patched function below (which has its own `this`) can still reach it
+		const self = this;
+		type ShowItem = (this: PluginBrowser, item: unknown) => Promise<void>;
+
+		const removeMonkeyPatchForShowItem = around(Object.getPrototypeOf(modal) as { showItem: ShowItem }, {
+			showItem: (next: ShowItem) => {
+				return async function (this: PluginBrowser, item: unknown): Promise<void> {
+					await next.call(this, item);
+					try {
+						self.addAnnotationToPluginBrowser(this, item);
+					} catch (error) {
+						console.error('[Plugins Annotations] Failed to add the annotation to the plugin browser:', error);
+					}
+				};
+			}
+		});
+		this.register(removeMonkeyPatchForShowItem);
+		this.pluginBrowserPatched = true;
+	}
+
+	// Insert the annotation below the plugin description and above the buttons.
+	private addAnnotationToPluginBrowser(browser: PluginBrowser, item: unknown) {
+		if (!this.settings.show_annotation_in_plugin_browser) return;
+		if (typeof item !== 'object' || item === null) return;
+		const pluginId = (item as { id?: unknown }).id;
+
+		// Only installed plugins have annotations in the Community plugins pane.
+		if (typeof pluginId !== 'string' || !this.app.plugins.manifests[pluginId]) return;
+
+		// `showItem` waits for the plugin manifest; skip if another plugin was selected meanwhile.
+		if (browser.selectedItemId !== pluginId) return;
+
+		const metaEl = browser.detailsEl?.querySelector('.community-modal-meta');
+		if (!metaEl || metaEl.querySelector('.plugin-comment')) return;
+
+		const container = createDiv({ cls: 'plugin-comment plugin-comment-browser' });
+		const buttonsEl = metaEl.querySelector('.community-modal-button-container');
+		if (buttonsEl) {
+			metaEl.insertBefore(container, buttonsEl);
+		} else {
+			metaEl.appendChild(container);
+		}
+
+		const pluginName = this.app.plugins.manifests[pluginId].name;
+		new AnnotationControl(this, container, pluginId, pluginName);
+	}
 
     hookOnInstallAndUninstallPlugins() {
         // eslint-disable-next-line @typescript-eslint/no-this-alias -- captures the plugin instance so the patched functions below (which have their own `this`) can still reach it

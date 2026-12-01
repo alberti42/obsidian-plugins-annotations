@@ -47,6 +47,16 @@
 	display: block;
 }
 
+/* Plugin page in the community plugin browser: same rule, hovering over the plugin details */
+.community-modal-meta:hover .plugin-comment.plugin-comment-placeholder {
+	display: block;
+}
+
+.plugin-comment.plugin-comment-browser {
+	margin-top: var(--size-4-2);
+	margin-bottom: var(--size-4-2);
+}
+
 /* Setting pane */
 .plugin-comment-settings code {
 	padding: 0;

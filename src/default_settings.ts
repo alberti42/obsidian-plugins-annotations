@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS: PluginsAnnotationsSettings = {
     show_github_icons: true,
     search_annotations: true,
     search_annotations_in_settings: true,
+    show_annotation_in_plugin_browser: true,
     backups: [],
     compatibility: '1.7.0',
 }
