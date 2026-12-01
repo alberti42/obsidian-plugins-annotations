@@ -32,6 +32,7 @@ export interface PluginsAnnotationsSettings {
     search_annotations: boolean;
     search_annotations_in_settings: boolean;
     show_annotation_in_plugin_browser: boolean;
+    show_annotation_for_uninstalled_plugins: boolean;
     compatibility: "1.7.0";
     backups: PluginBackup[];
 }

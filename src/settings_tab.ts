@@ -227,8 +227,13 @@ export class PluginsAnnotationsSettingTab extends PluginSettingTab {
                     },
                     {
                         name: 'Show annotations in the plugin browser',
-                        desc: 'If this option is enabled, the page of an installed plugin in the community plugin browser shows its annotation below the description, where it can be edited too.',
+                        desc: 'If this option is enabled, the page of a plugin in the community plugin browser shows its annotation below the description, where it can be edited too.',
                         control: { type: 'toggle', key: 'show_annotation_in_plugin_browser' },
+                    },
+                    {
+                        name: 'Show annotations of plugins that are not installed',
+                        desc: 'If this option is enabled, the plugin browser also shows the annotation of plugins that are not installed, so you can write notes about a plugin before installing it.',
+                        control: { type: 'toggle', key: 'show_annotation_for_uninstalled_plugins' },
                     },
                     {
                         name: 'Show GitHub links',
@@ -265,7 +270,7 @@ export class PluginsAnnotationsSettingTab extends PluginSettingTab {
             },
             {
                 type: 'group',
-                heading: 'Annotations of no longer installed community plugins',
+                heading: 'Annotations of plugins that are not installed',
                 items: [
                     {
                         name: 'Automatically remove personal annotations of uninstalled plugins',
@@ -277,7 +282,7 @@ export class PluginsAnnotationsSettingTab extends PluginSettingTab {
                         control: { type: 'toggle', key: 'automatic_remove' },
                     },
                     {
-                        name: 'List of no longer installed plugins',
+                        name: 'List of plugins that are not installed',
                         desc: 'If you plan to reinstall the plugin in the future, \
                             it is recommended not to remove your annotations, as you can reuse them later.',
                         visible: () => Object.keys(this.uninstalledPlugins).length > 0,

@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS: PluginsAnnotationsSettings = {
     search_annotations: true,
     search_annotations_in_settings: true,
     show_annotation_in_plugin_browser: true,
+    show_annotation_for_uninstalled_plugins: true,
     backups: [],
     compatibility: '1.7.0',
 }

@@ -171,7 +171,8 @@ export default class PluginsAnnotations extends Plugin {
                     show_github_icons:DEFAULT_SETTINGS.show_github_icons,
                     search_annotations:DEFAULT_SETTINGS.search_annotations,
                     search_annotations_in_settings:DEFAULT_SETTINGS.search_annotations_in_settings,
-                    show_annotation_in_plugin_browser:DEFAULT_SETTINGS.show_annotation_in_plugin_browser
+                    show_annotation_in_plugin_browser:DEFAULT_SETTINGS.show_annotation_in_plugin_browser,
+                    show_annotation_for_uninstalled_plugins:DEFAULT_SETTINGS.show_annotation_for_uninstalled_plugins
                 };
                 return settings;
             } else if (isPluginsAnnotationsSettings_1_5_0(data)) {
@@ -613,8 +614,9 @@ export default class PluginsAnnotations extends Plugin {
 		if (typeof item !== 'object' || item === null) return;
 		const pluginId = (item as { id?: unknown }).id;
 
-		// Only installed plugins have annotations in the Community plugins pane.
-		if (typeof pluginId !== 'string' || !this.app.plugins.manifests[pluginId]) return;
+		if (typeof pluginId !== 'string') return;
+		const manifest = this.app.plugins.manifests[pluginId];
+		if (!manifest && !this.settings.show_annotation_for_uninstalled_plugins) return;
 
 		// `showItem` waits for the plugin manifest; skip if another plugin was selected meanwhile.
 		if (browser.selectedItemId !== pluginId) return;
@@ -630,7 +632,8 @@ export default class PluginsAnnotations extends Plugin {
 			metaEl.appendChild(container);
 		}
 
-		const pluginName = this.app.plugins.manifests[pluginId].name;
+		const itemName = (item as { name?: unknown }).name;
+		const pluginName = manifest ? manifest.name : (typeof itemName === 'string' ? itemName : pluginId);
 		new AnnotationControl(this, container, pluginId, pluginName);
 	}
 
