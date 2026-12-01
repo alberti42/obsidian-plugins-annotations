@@ -3,6 +3,8 @@
 import {
     Plugin,
     Modal,
+    Component,
+    MarkdownRenderer,
     Setting,
     SettingTab,
     Platform,
@@ -30,7 +32,13 @@ import { AnnotationControl } from 'annotation_control';
 import { svg_github_dark, svg_github_light } from "graphics";
     
 // The parts of Obsidian's community plugin browser (a private `Modal` subclass) used here.
-type PluginBrowser = Modal & { detailsEl?: HTMLElement, selectedItemId?: string | null };
+type PluginBrowser = Modal & {
+	detailsEl?: HTMLElement,
+	listEl?: HTMLElement,
+	selectedItemId?: string | null,
+	// One entry per plugin card in the grid; `descEl` exists once the card has been drawn.
+	items?: Record<string, { el: HTMLElement, descEl: HTMLElement | null, name?: string }>,
+};
 
 export default class PluginsAnnotations extends Plugin {
     settings: PluginsAnnotationsSettings = structuredClone(DEFAULT_SETTINGS);
@@ -54,6 +62,9 @@ export default class PluginsAnnotations extends Plugin {
 
 	private communityPluginSettingTabPatched = false;
 	private pluginBrowserPatched = false;
+	private pluginBrowserObservers = new Set<MutationObserver>();
+	// Owns what MarkdownRenderer registers for each annotation rendered on a card.
+	private browserCardComponents = new Map<HTMLElement, Component>();
 
     private listGitHubIcons:HTMLDivElement[] = [];
 
@@ -577,10 +588,8 @@ export default class PluginsAnnotations extends Plugin {
 	}
 
 	private patchPluginBrowser(modal: Modal) {
-		if (this.pluginBrowserPatched) return;
-
 		// The theme browser has the same class; only the plugin browser offers sort by "update".
-		const browser = modal as Modal & { showItem?: unknown, sortOrderOptions?: unknown };
+		const browser = modal as PluginBrowser & { showItem?: unknown, sortOrderOptions?: unknown };
 		if (!modal.modalEl.hasClass('mod-community-modal')
 			|| typeof browser.showItem !== 'function'
 			|| !Array.isArray(browser.sortOrderOptions)
@@ -588,11 +597,38 @@ export default class PluginsAnnotations extends Plugin {
 			return;
 		}
 
+		// Obsidian draws the first cards of the grid before attaching them to `listEl`, and the
+		// others while the user scrolls. Each time `listEl` changes, add the annotation to the
+		// cards drawn so far. A new browser instance is created every time it is opened.
+		// The browser opened before has been closed: release what its cards still hold.
+		this.releaseBrowserCards();
+
+		const listEl = browser.listEl;
+		if (listEl) {
+			const observer = new MutationObserver(() => this.addAnnotationsToBrowserCards(browser));
+			observer.observe(listEl, { childList: true, subtree: true });
+			this.pluginBrowserObservers.add(observer);
+			this.addAnnotationsToBrowserCards(browser);
+		}
+
+		if (this.pluginBrowserPatched) return;
+
 		// eslint-disable-next-line @typescript-eslint/no-this-alias -- captures the plugin instance so the patched function below (which has its own `this`) can still reach it
 		const self = this;
 		type ShowItem = (this: PluginBrowser, item: unknown) => Promise<void>;
+		type SelectItem = (this: PluginBrowser, id: string | null) => unknown;
 
-		const removeMonkeyPatchForShowItem = around(Object.getPrototypeOf(modal) as { showItem: ShowItem }, {
+		const removeMonkeyPatchForShowItem = around(Object.getPrototypeOf(modal) as { showItem: ShowItem, selectItem: SelectItem }, {
+			// Back in the grid after editing an annotation on a plugin page: update the cards.
+			selectItem: (next: SelectItem) => {
+				return function (this: PluginBrowser, id: string | null): unknown {
+					const result = next.call(this, id);
+					if (id === null) {
+						self.addAnnotationsToBrowserCards(this);
+					}
+					return result;
+				};
+			},
 			showItem: (next: ShowItem) => {
 				return async function (this: PluginBrowser, item: unknown): Promise<void> {
 					await next.call(this, item);
@@ -605,7 +641,72 @@ export default class PluginsAnnotations extends Plugin {
 			}
 		});
 		this.register(removeMonkeyPatchForShowItem);
+		this.register(() => this.releaseBrowserCards());
 		this.pluginBrowserPatched = true;
+	}
+
+	// Show the annotation, read-only, at the bottom of the cards in the grid of the plugin
+	// browser. Only annotated plugins are visited, so this is cheap enough to run on every
+	// change of the grid. It changes the DOM only when a card's text differs.
+	private addAnnotationsToBrowserCards(browser: PluginBrowser) {
+		const items = browser.items;
+		if (!items) return;
+		const label = Platform.isMobile ? this.settings.label_mobile : this.settings.label_desktop;
+
+		// Annotated plugins, and cards still showing an annotation that was since deleted.
+		const pluginIds = new Set(Object.keys(this.settings.annotations));
+		browser.listEl?.querySelectorAll('.plugin-comment-card').forEach((el) => {
+			const pluginId = el.getAttribute('data-plugin-id');
+			if (pluginId) pluginIds.add(pluginId);
+		});
+
+		for (const pluginId of pluginIds) {
+			const item = items[pluginId];
+			if (!item) continue;
+			const cardEl = item.el;
+			const existingEl = cardEl.querySelector(':scope > .plugin-comment-card');
+			const annotation = this.settings.annotations[pluginId];
+			const isShown = this.settings.show_annotation_in_plugin_browser
+				&& annotation !== undefined && annotation.desc !== ''
+				&& (this.settings.show_annotation_for_uninstalled_plugins || pluginId in this.app.plugins.manifests);
+
+			// Cards are drawn lazily; wait until Obsidian has created the description.
+			if (!isShown || !item.descEl) {
+				if (existingEl) this.removeBrowserCardAnnotation(existingEl);
+				continue;
+			}
+
+			// Same Markdown as the annotation in the Community plugins pane (AnnotationControl.renderAnnotation).
+			const name = this.app.plugins.manifests[pluginId]?.name ?? item.name ?? pluginId;
+			const markdown = (label + annotation.desc).replace(/\$\{plugin_name\}/g, name);
+			if (existingEl && existingEl.getAttribute('data-markdown') === markdown) {
+				continue;
+			}
+			if (existingEl) this.removeBrowserCardAnnotation(existingEl);
+
+			const annotationEl = cardEl.createDiv({ cls: 'plugin-comment-card', attr: { 'data-plugin-id': pluginId, 'data-markdown': markdown } });
+			const component = new Component();
+			component.load();
+			this.browserCardComponents.set(annotationEl, component);
+			MarkdownRenderer.render(this.app, markdown, annotationEl, '', component).catch((error: unknown) => {
+				console.error('[Plugins Annotations] Failed to render the annotation of a plugin card:', error);
+			});
+		}
+	}
+
+	private removeBrowserCardAnnotation(annotationEl: Element) {
+		if (annotationEl instanceof HTMLElement) {
+			this.browserCardComponents.get(annotationEl)?.unload();
+			this.browserCardComponents.delete(annotationEl);
+		}
+		annotationEl.remove();
+	}
+
+	private releaseBrowserCards() {
+		this.pluginBrowserObservers.forEach((observer) => observer.disconnect());
+		this.pluginBrowserObservers.clear();
+		this.browserCardComponents.forEach((component) => component.unload());
+		this.browserCardComponents.clear();
 	}
 
 	// Insert the annotation below the plugin description and above the buttons.

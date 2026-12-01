@@ -52,6 +52,23 @@
 	display: block;
 }
 
+.plugin-comment-card {
+	margin-top: var(--size-4-2);
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.plugin-comment-card > p {
+	margin: 0;
+}
+
+/* The whole card opens the plugin page; links in the annotation do not take the click */
+.plugin-comment-card a {
+	pointer-events: none;
+}
+
 .plugin-comment.plugin-comment-browser {
 	margin-top: var(--size-4-2);
 	margin-bottom: var(--size-4-2);
