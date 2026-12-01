@@ -90,6 +90,42 @@
 	padding: var(--size-4-12) calc(max(var(--size-4-8), var(--setting-group-center-offset, 0px)) + var(--size-4-4)) var(--size-4-6);
 }
 
+/* Empty annotation with "Hide empty annotations" on: a settings page has no plugin row to
+   hover over, so an invisible strip at the top of the page opens the field when hovered.
+   On a standard page the strip lies in the page's top padding and takes no space. */
+.plugin-comment.plugin-comment-settings-page.plugin-comment-placeholder {
+	display: block;
+	box-sizing: border-box;
+	margin-top: calc(-1 * var(--size-4-6));
+	margin-bottom: 0;
+	padding-top: var(--size-4-6);
+	max-height: var(--size-4-6);
+	overflow: hidden;
+	opacity: 0;
+}
+
+.plugin-comment.plugin-comment-settings-page.plugin-comment-placeholder:hover,
+.plugin-comment.plugin-comment-settings-page.plugin-comment-placeholder:focus-within {
+	max-height: none;
+	overflow: visible;
+	opacity: 1;
+	margin-bottom: var(--size-4-6);
+}
+
+/* On a page without padding the strip has no padding to lie in, so it takes its own space */
+.plugin-comment.plugin-comment-settings-page.mod-unpadded-page.plugin-comment-placeholder {
+	margin-top: 0;
+	padding-top: var(--size-4-4);
+	max-height: var(--size-4-4);
+}
+
+.plugin-comment.plugin-comment-settings-page.mod-unpadded-page.plugin-comment-placeholder:hover,
+.plugin-comment.plugin-comment-settings-page.mod-unpadded-page.plugin-comment-placeholder:focus-within {
+	margin-bottom: 0;
+	padding-top: var(--size-4-12);
+	max-height: none;
+}
+
 .plugin-comment.plugin-comment-browser {
 	margin-top: var(--size-4-2);
 	margin-bottom: var(--size-4-2);

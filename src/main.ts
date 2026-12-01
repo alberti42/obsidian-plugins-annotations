@@ -777,22 +777,34 @@ export default class PluginsAnnotations extends Plugin {
 
 		const containerEl = tab.containerEl;
 		const placeAnnotation = () => {
-			const first = containerEl.firstElementChild;
-			if (first && first.hasClass('plugin-comment-settings-page')) return;
-			containerEl.querySelectorAll(':scope > .plugin-comment-settings-page').forEach((el) => el.remove());
-			const container = createDiv({ cls: 'plugin-comment plugin-comment-settings-page' });
 			// Some plugins (e.g. Callout Manager) remove the padding of the settings page and draw
-			// their own layout. The annotation then needs the padding of a standard settings page.
-			if (parseFloat(getComputedStyle(containerEl).paddingTop) === 0) {
-				container.addClass('mod-unpadded-page');
+			// their own layout: a title bar and, below it, their own scrolling area. When that area
+			// is a `.vertical-tab-content`, it has the padding of a standard settings page, and the
+			// annotation goes at its top, below the title bar. Otherwise the annotation goes at the
+			// top of the page and brings its own padding.
+			const isUnpadded = parseFloat(getComputedStyle(containerEl).paddingTop) === 0;
+			const innerPage = isUnpadded ? containerEl.querySelector<HTMLElement>('.vertical-tab-content') : null;
+			const targetEl = innerPage ?? containerEl;
+
+			const first = targetEl.firstElementChild;
+			if (!(first && first.hasClass('plugin-comment-settings-page'))) {
+				containerEl.querySelectorAll('.plugin-comment-settings-page').forEach((el) => el.remove());
+				const container = createDiv({ cls: 'plugin-comment plugin-comment-settings-page' });
+				if (isUnpadded && !innerPage) {
+					container.addClass('mod-unpadded-page');
+				}
+				targetEl.prepend(container);
+				new AnnotationControl(this, container, manifest.id, manifest.name);
 			}
-			containerEl.prepend(container);
-			new AnnotationControl(this, container, manifest.id, manifest.name);
+			// Watch the scrolling area too, which the plugin may redraw without touching the page.
+			if (targetEl !== containerEl) {
+				this.settingsPageObserver?.observe(targetEl, { childList: true });
+			}
 		};
 
-		placeAnnotation();
 		this.settingsPageObserver = new MutationObserver(placeAnnotation);
 		this.settingsPageObserver.observe(containerEl, { childList: true });
+		placeAnnotation();
 	}
 
 	private stopWatchingSettingsPage() {
