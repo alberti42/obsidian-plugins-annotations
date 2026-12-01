@@ -30,6 +30,7 @@ export interface PluginsAnnotationsSettings {
     markdown_file_path: string;
     show_github_icons: boolean;
     search_annotations: boolean;
+    search_annotations_in_settings: boolean;
     compatibility: "1.7.0";
     backups: PluginBackup[];
 }

@@ -231,9 +231,14 @@ export class PluginsAnnotationsSettingTab extends PluginSettingTab {
                         control: { type: 'toggle', key: 'show_github_icons' },
                     },
                     {
-                        name: 'Include annotations in the plugin search',
+                        name: 'Include annotations in the installed plugins search',
                         desc: 'If this option is enabled, the search box of the installed plugins in the Community plugins pane also shows plugins whose annotation contains the search words.',
                         control: { type: 'toggle', key: 'search_annotations' },
+                    },
+                    {
+                        name: 'Include annotations in the settings search',
+                        desc: 'If this option is enabled, the Search settings box at the top of the settings window also finds plugins whose annotation matches the search words.',
+                        control: { type: 'toggle', key: 'search_annotations_in_settings' },
                     },
                 ],
             },

@@ -161,7 +161,8 @@ export default class PluginsAnnotations extends Plugin {
                     ...data,
                     "compatibility":"1.7.0",
                     show_github_icons:DEFAULT_SETTINGS.show_github_icons,
-                    search_annotations:DEFAULT_SETTINGS.search_annotations
+                    search_annotations:DEFAULT_SETTINGS.search_annotations,
+                    search_annotations_in_settings:DEFAULT_SETTINGS.search_annotations_in_settings
                 };
                 return settings;
             } else if (isPluginsAnnotationsSettings_1_5_0(data)) {
@@ -473,6 +474,27 @@ export default class PluginsAnnotations extends Plugin {
 					}
 					if (idByDefinition.size === 0) {
 						return items;
+					}
+
+					// The global "Search settings..." box matches every alias of a definition,
+					// while the installed-plugins search box reads only `aliases[0]` (the author).
+					// Append the annotation as a further alias; the getter returns the current
+					// annotation and honours the option each time the global search runs.
+					// A plugin without author gets an empty first alias, so that the annotation
+					// never becomes `aliases[0]` and the installed-plugins search ignores it.
+					for (const [definition, pluginId] of idByDefinition) {
+						const ownAliases = definition.aliases && definition.aliases.length > 0 ? definition.aliases : [''];
+						Object.defineProperty(definition, 'aliases', {
+							configurable: true,
+							enumerable: true,
+							get: (): string[] => {
+								const annotation = self.settings.annotations[pluginId];
+								if (!self.settings.search_annotations_in_settings || !annotation || annotation.desc === '') {
+									return ownAliases;
+								}
+								return [...ownAliases, annotation.desc];
+							},
+						});
 					}
 
 					for (const item of items) {
