@@ -52,8 +52,11 @@
 	display: block;
 }
 
+/* Same font size and spacing as Obsidian's `.community-item-desc` */
 .plugin-comment-card {
-	margin-top: var(--size-4-2);
+	font-size: var(--font-ui-small);
+	line-height: var(--line-height-tight);
+	margin-top: 4px;
 	display: -webkit-box;
 	-webkit-line-clamp: 3;
 	-webkit-box-orient: vertical;
@@ -62,6 +65,11 @@
 
 .plugin-comment-card > p {
 	margin: 0;
+}
+
+/* On phones Obsidian lays the card out in two columns; span both, like the description */
+.is-phone .mod-community-plugin .community-item .plugin-comment-card {
+	grid-column: 1 / span 2;
 }
 
 /* The whole card opens the plugin page; links in the annotation do not take the click */
