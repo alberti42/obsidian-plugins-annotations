@@ -54,6 +54,12 @@ export class PluginsAnnotationsSettingTab extends PluginSettingTab {
             void this.plugin.loadCommunityPluginsJson();
         }
 
+        // The settings page that is open is this plugin's own, so the toggle has to
+        // add or remove its annotation now.
+        if (key === 'show_annotation_in_plugin_settings') {
+            this.plugin.refreshSettingsPageAnnotation();
+        }
+
         return new Promise<void>((resolve) => {
             this.plugin.debouncedSaveAnnotations(() => {
                 this.updateUninstalledPluginSettings();

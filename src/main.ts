@@ -801,6 +801,16 @@ export default class PluginsAnnotations extends Plugin {
 		activeDocument.querySelectorAll('.plugin-comment-settings-page').forEach((el) => el.remove());
 	}
 
+	// Adds or removes the annotation on the settings page that is open, after
+	// `show_annotation_in_plugin_settings` changes.
+	refreshSettingsPageAnnotation(): void {
+		this.stopWatchingSettingsPage();
+		const activeTab = this.app.setting.activeTab;
+		if (activeTab) {
+			this.watchSettingsPage(activeTab);
+		}
+	}
+
     hookOnInstallAndUninstallPlugins() {
         // eslint-disable-next-line @typescript-eslint/no-this-alias -- captures the plugin instance so the patched functions below (which have their own `this`) can still reach it
         const self = this;
