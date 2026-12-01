@@ -1,6 +1,6 @@
 // obsidian-augment.d.ts
 
-import 'obsidian';
+import "obsidian";
 
 declare module "obsidian" {
     interface App {
@@ -21,6 +21,9 @@ declare module "obsidian" {
 		// Per-plugin row renderer of the community-plugins tab (Obsidian >= 1.13):
 		// `setting` is the row's Setting component (exposes `settingEl`), `manifest` its plugin manifest.
 		renderInstalledPlugin(setting: Setting, manifest: PluginManifest): void;
+		// Community-plugins tab (Obsidian >= 1.13): the definition of each installed plugin row,
+		// keyed by plugin id; filled by `getSettingDefinitions()`.
+		pluginDefinitions?: Record<string, SettingDefinition>;
     }
     interface Setting {
         onOpen(): void;

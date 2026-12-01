@@ -7,6 +7,8 @@ import {
     Platform,
     Plugins,
     PluginManifest,
+    SettingDefinition,
+    SettingDefinitionItem,
     FileSystemAdapter,
     TAbstractFile,
     App,
@@ -444,7 +446,80 @@ export default class PluginsAnnotations extends Plugin {
         // Register the patch to ensure it gets cleaned up
         this.register(removeMonkeyPatchForRender);
 
+		this.patchInstalledPluginsSearch(tab);
+
         this.communityPluginSettingTabPatched = true;
+    }
+
+	// Make the search box of the installed-plugins list also match the annotation text.
+	// Obsidian's community-plugins tab returns a list definition with `search.match` from
+	// `getSettingDefinitions()`; the list renderer reads `search.match` when it renders, and calls
+	// `match(definition, query)` for each plugin row. We wrap `match` in the returned definition.
+	patchInstalledPluginsSearch(tab: SettingTab) {
+		// eslint-disable-next-line @typescript-eslint/no-this-alias -- captures the plugin instance so the patched function below (which has its own `this`) can still reach it
+		const self = this;
+
+		const removeMonkeyPatchForSearch = around(tab, {
+			getSettingDefinitions: (next: SettingTab['getSettingDefinitions']) => {
+				return function (this: SettingTab): SettingDefinitionItem[] {
+					const items = next.call(this);
+
+					// Map each plugin-row definition back to its plugin id.
+					const idByDefinition = new Map<SettingDefinition, string>();
+					const pluginDefinitions = this.pluginDefinitions ?? {};
+					for (const pluginId of Object.keys(pluginDefinitions)) {
+						idByDefinition.set(pluginDefinitions[pluginId], pluginId);
+					}
+					if (idByDefinition.size === 0) {
+						return items;
+					}
+
+					for (const item of items) {
+						if (!('search' in item) || !item.search) {
+							continue;
+						}
+						const search = item.search;
+						const originalMatch = search.match;
+						search.match = (definition: SettingDefinition, query: string): boolean => {
+							if (originalMatch(definition, query)) {
+								return true;
+							}
+							const pluginId = idByDefinition.get(definition);
+							return pluginId !== undefined && self.annotationMatchesQuery(pluginId, query);
+						};
+					}
+					return items;
+				};
+			}
+		});
+
+		// Rebuild the cached definitions now, and again after unpatching, so that the
+		// wrapped `match` is used from the next render on and is gone after unloading.
+		const refreshDefinitions = () => {
+			if (Array.isArray(tab.settingItems) && tab.settingItems.length > 0) {
+				tab.update();
+			}
+		};
+		refreshDefinitions();
+		this.register(() => {
+			removeMonkeyPatchForSearch();
+			refreshDefinitions();
+		});
+	}
+
+	// Same rule as Obsidian's own search of the installed plugins: every word of the
+	// query must occur, case-insensitively, in the annotation text.
+	annotationMatchesQuery(pluginId: string, query: string): boolean {
+		const annotation = this.settings.annotations[pluginId];
+		if (!annotation || annotation.desc === '') {
+			return false;
+		}
+		const words = query.trim().toLowerCase().split(' ').filter((word) => word !== '');
+		if (words.length === 0) {
+			return true;
+		}
+		const text = annotation.desc.toLowerCase();
+		return words.every((word) => text.includes(word));
     }
 
     hookOnInstallAndUninstallPlugins() {
