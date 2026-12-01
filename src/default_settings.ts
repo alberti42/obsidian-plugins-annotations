@@ -19,6 +19,7 @@ export const DEFAULT_SETTINGS: PluginsAnnotationsSettings = {
     automatic_remove: false,
     markdown_file_path: '',
     show_github_icons: true,
+    search_annotations: true,
     backups: [],
     compatibility: '1.7.0',
 }

@@ -160,7 +160,8 @@ export default class PluginsAnnotations extends Plugin {
                 const settings: PluginsAnnotationsSettings = {
                     ...data,
                     "compatibility":"1.7.0",
-                    show_github_icons:DEFAULT_SETTINGS.show_github_icons
+                    show_github_icons:DEFAULT_SETTINGS.show_github_icons,
+                    search_annotations:DEFAULT_SETTINGS.search_annotations
                 };
                 return settings;
             } else if (isPluginsAnnotationsSettings_1_5_0(data)) {
@@ -510,6 +511,9 @@ export default class PluginsAnnotations extends Plugin {
 	// Same rule as Obsidian's own search of the installed plugins: every word of the
 	// query must occur, case-insensitively, in the annotation text.
 	annotationMatchesQuery(pluginId: string, query: string): boolean {
+		if (!this.settings.search_annotations) {
+			return false;
+		}
 		const annotation = this.settings.annotations[pluginId];
 		if (!annotation || annotation.desc === '') {
 			return false;

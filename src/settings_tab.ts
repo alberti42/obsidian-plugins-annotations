@@ -230,6 +230,11 @@ export class PluginsAnnotationsSettingTab extends PluginSettingTab {
                         desc: "If this option is enabled, a clickable icon linking to the plugin's GitHub page will be displayed in the Community plugin pane.",
                         control: { type: 'toggle', key: 'show_github_icons' },
                     },
+                    {
+                        name: 'Include annotations in the plugin search',
+                        desc: 'If this option is enabled, the search box of the installed plugins in the Community plugins pane also shows plugins whose annotation contains the search words.',
+                        control: { type: 'toggle', key: 'search_annotations' },
+                    },
                 ],
             },
             {

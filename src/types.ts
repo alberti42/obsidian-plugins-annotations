@@ -29,6 +29,7 @@ export interface PluginsAnnotationsSettings {
     automatic_remove: boolean;
     markdown_file_path: string;
     show_github_icons: boolean;
+    search_annotations: boolean;
     compatibility: "1.7.0";
     backups: PluginBackup[];
 }
