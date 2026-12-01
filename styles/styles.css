@@ -83,7 +83,11 @@
 	padding: 0 var(--size-4-4);
 }
 
-/* Settings page whose plugin removed the padding and draws its own layout */
+/* Fallback, UNTESTED: settings page whose plugin removed the padding and has no
+   `.vertical-tab-content` scrolling area of its own (see `watchSettingsPage` in main.ts).
+   The annotation brings the padding of a standard settings page. So far no installed
+   plugin is known to build its page this way, so these `.mod-unpadded-page` rules,
+   including the two below for the hover strip, have never been applied. */
 .plugin-comment.plugin-comment-settings-page.mod-unpadded-page {
 	flex-shrink: 0;
 	margin-bottom: 0;
@@ -112,7 +116,8 @@
 	margin-bottom: var(--size-4-6);
 }
 
-/* On a page without padding the strip has no padding to lie in, so it takes its own space */
+/* Fallback, UNTESTED (see `.mod-unpadded-page` above): on a page without padding the strip
+   has no padding to lie in, so it takes its own space */
 .plugin-comment.plugin-comment-settings-page.mod-unpadded-page.plugin-comment-placeholder {
 	margin-top: 0;
 	padding-top: var(--size-4-4);

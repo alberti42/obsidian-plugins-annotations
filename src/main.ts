@@ -790,6 +790,11 @@ export default class PluginsAnnotations extends Plugin {
 			if (!(first && first.hasClass('plugin-comment-settings-page'))) {
 				containerEl.querySelectorAll('.plugin-comment-settings-page').forEach((el) => el.remove());
 				const container = createDiv({ cls: 'plugin-comment plugin-comment-settings-page' });
+				// Fallback, UNTESTED: meant for a plugin that removes the padding of its settings
+				// page but has no `.vertical-tab-content` scrolling area of its own, so the
+				// annotation brings the padding of a standard settings page (see
+				// `.mod-unpadded-page` in styles.css). So far no installed plugin is known to
+				// build its page this way, so this branch has never run.
 				if (isUnpadded && !innerPage) {
 					container.addClass('mod-unpadded-page');
 				}
