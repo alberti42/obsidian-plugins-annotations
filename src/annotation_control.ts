@@ -255,10 +255,19 @@ export class AnnotationControl {
                 event.preventDefault();
                 event.stopPropagation();
 
-                const href = link.getAttribute('href');
-                if (href) {
-                    void this.plugin.app.workspace.openLinkText(href, '', false);
-                    this.plugin.app.setting.close(); // Close the settings pane when a link is clicked
+                // MarkdownRenderer marks links to vault notes with `internal-link` and
+                // `data-href`; every other link (https://, obsidian://, ...) is a URL.
+                if (link.hasClass('internal-link')) {
+                    const linktext = link.getAttribute('data-href') ?? link.getAttribute('href');
+                    if (linktext) {
+                        void this.plugin.app.workspace.openLinkText(linktext, '', false);
+                        this.plugin.app.setting.close(); // Close the settings pane when a link is clicked
+                    }
+                } else {
+                    const href = link.getAttribute('href');
+                    if (href) {
+                        window.open(href);
+                    }
                 }
             });
         });
